@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TekShawn Membership Form — Referral Credit Program</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            teknavy: '#0f172a',
+            tekblue: '#0284c7',
+            tekcyan: '#06b6d4',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    /* Sheet styling representing a crisp US Letter page on screen */
+    .pdf-page {
+      width: 100%;
+      max-width: 816px; /* ~8.5in at 96dpi */
+      min-height: auto;
+      background: #ffffff;
+      margin: 0 auto 1.5rem auto;
+      box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(15, 23, 42, 0.08);
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      .pdf-page {
+        min-height: 980px;
+      }
+    }
+
+    #signatureCanvas {
+      touch-action: none;
+      cursor: crosshair;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Clean multi-page US Letter printing without clipping or trailing blank pages */
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0.35in;
+      }
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      form#membershipForm {
+        padding: 0 !important;
+      }
+      .pdf-page {
+        max-width: 100% !important;
+        width: 100% !important;
+        min-height: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        page-break-after: always;
+        break-after: page;
+      }
+      .pdf-page:last-of-type {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      input, select, textarea {
+        border-color: #94a3b8 !important;
+        background-color: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased pb-16">
+  <!-- Clean Client-Facing Sticky Top Action Bar (Hidden when printing) -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm no-print">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-600 to-cyan-500 text-white font-black text-sm flex items-center justify-center shadow-sm">
+          T
+        </div>
+        <div>
+          <p class="text-sm font-extrabold text-slate-900 leading-tight">TekShawn Membership Form</p>
+          <p class="text-[11px] font-medium text-slate-500">Referral Credit Program</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="topPrintBtn"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 transition"
+        >
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          Print / Save as PDF
+        </button>
+
+        <button
+          type="button"
+          id="topSubmitBtn"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-700 hover:to-cyan-600 shadow-sm transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Submit Form
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Inline Validation Error Banner (Hidden by default) -->
+  <div id="errorBanner" class="hidden max-w-[816px] mx-auto mt-5 px-4 no-print">
+    <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-3 shadow-sm">
+      <svg class="w-5 h-5 shrink-0 mt-0.5 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <div>
+        <p class="font-bold">Please complete all required fields before submitting:</p>
+        <p id="errorMessage" class="text-xs mt-0.5 text-red-600"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main 3-Page Form -->
+  <form id="membershipForm" class="pt-5 pb-4 px-3 sm:px-6" novalidate>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 1 OF 3 -->
+    <!-- ================================================================ -->
+    <section class="pdf-page rounded-md">
+      <div>
+        <!-- Branded Header Banner -->
+        <div class="bg-gradient-to-br from-slate-900 via-sky-900 to-cyan-800 text-white px-6 sm:px-8 pt-6 pb-5 relative overflow-hidden">
+          <div class="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-cyan-400/20 blur-3xl pointer-events-none"></div>
+          <div class="relative z-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div>
+              <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-none">TEKSHAWN</h1>
+              <p class="text-xs sm:text-sm font-bold tracking-[0.22em] text-cyan-300 uppercase mt-1.5">
+                REFERRAL CREDIT PROGRAM
+              </p>
+              <div class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold tracking-wider text-sky-100 uppercase">
+                <span>TV REPAIR</span>
+                <span class="text-cyan-400">&bull;</span>
+                <span>TV MOUNTING</span>
+                <span class="text-cyan-400">&bull;</span>
+                <span>TV CLEANING</span>
+                <span class="text-cyan-400">&bull;</span>
+                <span>YOUR TV TECHNICIAN</span>
+                <span class="text-cyan-400">&bull;</span>
+                <span>TV &amp; TECH REPAIR</span>
+              </div>
+            </div>
+
+            <!-- Membership Rank Selector -->
+            <div class="self-start shrink-0 bg-white/10 border border-cyan-300/40 rounded-xl px-3.5 py-2 text-left sm:text-right backdrop-blur-sm min-w-[180px]">
+              <label for="memberRankSelect" class="block text-[10px] font-bold uppercase tracking-widest text-cyan-200">
+                Membership Rank
+              </label>
+              <select
+                id="memberRankSelect"
+                name="memberRank"
+                class="mt-1 w-full bg-slate-900/90 text-white border border-cyan-300/50 rounded-lg px-2.5 py-1 text-xs font-extrabold tracking-wide focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
+              >
+                <option value="Silver">&#9733; SILVER MEMBER</option>
+                <option value="Gold">&#9733; GOLD MEMBER</option>
+                <option value="Platinum" selected>&#9733; PLATINUM MEMBER</option>
+                <option value="Diamond">&#9733; DIAMOND MEMBER</option>
+              </select>
+              <p id="rankTierNote" class="text-[10px] text-sky-200 mt-1">Platinum Tier &bull; 10 pts = $5</p>
+            </div>
+          </div>
+
+          <!-- Main Form Title Strip -->
+          <div class="relative z-10 mt-5 pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+            <h2 class="text-xl sm:text-2xl font-black tracking-tight text-white uppercase leading-none">
+              TEKSHAWN MEMBERSHIP FORM
+            </h2>
+            <p class="text-[11px] sm:text-xs font-bold tracking-[0.18em] text-cyan-300 uppercase">
+              DIAGNOSE &bull; REPAIR &bull; REFER
+            </p>
+          </div>
+        </div>
+
+        <!-- Contact Bar -->
+        <div class="bg-sky-50 border-b border-sky-200 px-6 sm:px-8 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-semibold text-slate-700">
+          <span>Website: <a href="https://www.tekshawn.com" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline">www.tekshawn.com</a></span>
+          <span>Email: <a href="mailto:tekshawn.helpdesk@gmail.com" class="text-sky-700 hover:underline">tekshawn.helpdesk@gmail.com</a></span>
+          <span>Phone: <a href="tel:3107445546" class="text-sky-700 hover:underline">(310) 744-5546</a></span>
+        </div>
+
+        <!-- Page 1 Content Body -->
+        <div class="px-6 sm:px-8 py-5 space-y-6">
+          <!-- 01 MEMBER INFORMATION -->
+          <div>
+            <div class="flex items-center gap-3 border-b-2 border-slate-900 pb-1.5 mb-4">
+              <span class="bg-sky-600 text-white text-xs font-black px-2 py-0.5 rounded">01</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 uppercase">MEMBER INFORMATION</h3>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-3.5">
+              <!-- FULL NAME -->
+              <div>
+                <label for="fullName" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                  FULL NAME <span class="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="fullName"
+                  name="fullName"
+                  required
+                  placeholder="Enter full name"
+                  class="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 outline-none"
+                />
+              </div>
+
+              <!-- DATE OF ENROLLMENT -->
+              <div>
+                <label for="enrollmentDate" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                  DATE OF ENROLLMENT <span class="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  id="enrollmentDate"
+                  name="enrollmentDate"
+                  required
+                  class="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 outline-none"
+                />
+              </div>
+
+              <!-- EMAIL ADDRESS -->
+              <div>
+                <label for="email" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                  EMAIL ADDRESS <span class="text-red-500">*</span>
+                </label>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  required
+                  placeholder="name@example.com"
+                  class="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 outline-none"
+                />
+              </div>
+
+              <!-- PHONE NUMBER -->
+              <div>
+                <label for="phone" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                  PHONE NUMBER <span class="text-red-500">*</span>
+                </label>
+                <input
+                  type="tel"
+                  id="phone"
+                  name="phone"
+                  required
+                  placeholder="(310) 555-0199"
+                  class="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 outline-none"
+                />
+              </div>
+
+              <!-- MAILING ADDRESS -->
+              <div class="sm:col-span-2">
+                <label for="mailingAddress" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                  MAILING ADDRESS <span class="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="mailingAddress"
+                  name="mailingAddress"
+                  required
+                  placeholder="Street Address, City, State, ZIP Code"
+                  class="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 outline-none"
+                />
+              </div>
+
+              <!-- PREFERRED CONTACT METHOD -->
+              <div class="sm:col-span-2">
+                <span class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1.5">
+                  PREFERRED CONTACT METHOD <span class="text-red-500">*</span>
+                </span>
+                <div class="flex flex-wrap items-center gap-6 pt-0.5">
+                  <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+                    <input type="radio" name="contactMethod" value="Phone" class="w-4 h-4 accent-sky-600" required />
+                    Phone
+                  </label>
+                  <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+                    <input type="radio" name="contactMethod" value="Email" class="w-4 h-4 accent-sky-600" />
+                    Email
+                  </label>
+                  <label class="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
+                    <input type="radio" name="contactMethod" value="Text" class="w-4 h-4 accent-sky-600" />
+                    Text
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 02 HOW TEKSHAWN CREDIT WORKS -->
+          <div>
+            <div class="flex items-center gap-3 border-b-2 border-slate-900 pb-1.5 mb-3">
+              <span class="bg-cyan-600 text-white text-xs font-black px-2 py-0.5 rounded">02</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 uppercase">HOW TEKSHAWN CREDIT WORKS</h3>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed mb-4">
+              TekShawn Credit is a point-based incentive program. Instead of receiving cash for eligible referrals, members earn points that can be redeemed for TekShawn Credit.
+            </p>
+
+            <!-- Two-column table/grid matching PDF -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 border border-slate-300 rounded-lg overflow-hidden">
+              <div class="p-4 bg-slate-50/60 border-b sm:border-b-0 sm:border-r border-slate-300">
+                <h4 class="text-xs font-black tracking-wider text-sky-700 uppercase border-b border-sky-200 pb-1.5 mb-2.5">
+                  EARNING POINTS
+                </h4>
+                <ul class="space-y-2 text-xs sm:text-sm text-slate-700 leading-snug">
+                  <li class="flex items-start gap-2">
+                    <span class="text-cyan-600 font-bold mt-0.5">&bull;</span>
+                    <span>Members earn <strong>10 points</strong> for every assignment they refer.</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-cyan-600 font-bold mt-0.5">&bull;</span>
+                    <span>The referred assignment must be completed and verified by TekShawn before points are awarded.</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-cyan-600 font-bold mt-0.5">&bull;</span>
+                    <span>Each eligible completed referral earns <strong>10 points</strong>.</span>
+                  </li>
+                </ul>
+              </div>
+              <div class="p-4 bg-white">
+                <h4 class="text-xs font-black tracking-wider text-cyan-700 uppercase border-b border-cyan-200 pb-1.5 mb-2.5">
+                  POINT VALUE
+                </h4>
+                <ul class="space-y-2 text-xs sm:text-sm text-slate-700 leading-snug">
+                  <li class="flex items-start gap-2">
+                    <span class="text-sky-600 font-bold mt-0.5">&bull;</span>
+                    <span><strong>2 points = $1</strong> in TekShawn Credit.</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-sky-600 font-bold mt-0.5">&bull;</span>
+                    <span><strong>10 points = $5</strong> in TekShawn Credit.</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-sky-600 font-bold mt-0.5">&bull;</span>
+                    <span>Each point is valued at <strong>$0.50</strong> in TekShawn Credit.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Page 1 Footer -->
+      <footer class="border-t border-slate-200 bg-slate-50 px-6 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+        <span>TEKSHAWN MEMBERSHIP FORM</span>
+        <span>WWW.TEKSHAWN.COM &nbsp;|&nbsp; (310) 744-5546</span>
+        <span class="text-slate-800">Page 1 of 3</span>
+      </footer>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 2 OF 3 -->
+    <!-- ================================================================ -->
+    <section class="pdf-page rounded-md">
+      <div>
+        <!-- Subtle Top Accent Strip -->
+        <div class="h-2 w-full bg-gradient-to-r from-slate-900 via-sky-600 to-cyan-400"></div>
+
+        <!-- Page 2 Content Body -->
+        <div class="px-6 sm:px-8 py-6 space-y-6">
+          <!-- 02 HOW TEKSHAWN CREDIT WORKS (CONTINUED) -->
+          <div>
+            <div class="flex items-center gap-3 border-b-2 border-slate-900 pb-1.5 mb-3">
+              <span class="bg-cyan-600 text-white text-xs font-black px-2 py-0.5 rounded">02</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 uppercase">
+                HOW TEKSHAWN CREDIT WORKS <span class="text-slate-400 font-semibold text-xs ml-1">CONTINUED</span>
+              </h3>
+            </div>
+
+            <!-- Redemption Minimum Block -->
+            <div class="rounded-lg border border-sky-200 bg-sky-50/70 p-4 mb-4">
+              <h4 class="text-xs font-black tracking-wider text-sky-800 uppercase mb-1.5">REDEMPTION MINIMUM</h4>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                The minimum redemption amount is <strong>10 points</strong>. <strong>10 points are equal to $5</strong> in TekShawn Credit. Points are not automatically redeemable for cash.
+              </p>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed mt-1.5 flex items-start gap-2">
+                <span class="text-cyan-600 font-bold">&bull;</span>
+                <span>TekShawn Credit may be applied toward eligible TekShawn services or other approved uses according to TekShawn's current policies.</span>
+              </p>
+            </div>
+
+            <!-- Three-Column Summary Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div class="rounded-lg border-2 border-slate-900 bg-white p-3.5 text-center">
+                <p class="text-[10px] font-extrabold tracking-widest text-sky-700 uppercase">EARNING RATE</p>
+                <p class="text-xl sm:text-2xl font-black text-slate-900 mt-1">10 POINTS</p>
+                <p class="text-xs text-slate-600 mt-0.5">Earned per completed referral</p>
+              </div>
+              <div class="rounded-lg border-2 border-sky-600 bg-sky-50/40 p-3.5 text-center">
+                <p class="text-[10px] font-extrabold tracking-widest text-sky-700 uppercase">CONVERSION RATE</p>
+                <p class="text-xl sm:text-2xl font-black text-slate-900 mt-1">2 PTS = $1</p>
+                <p class="text-xs text-slate-600 mt-0.5">$0.50 TekShawn Credit per point</p>
+              </div>
+              <div class="rounded-lg border-2 border-cyan-600 bg-cyan-50/40 p-3.5 text-center">
+                <p class="text-[10px] font-extrabold tracking-widest text-cyan-700 uppercase">REDEMPTION THRESHOLD</p>
+                <p class="text-xl sm:text-2xl font-black text-slate-900 mt-1">10 PTS = $5</p>
+                <p class="text-xs text-slate-600 mt-0.5">Minimum redemption</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 03 MEMBERSHIP TERMS AND CONDITIONS -->
+          <div>
+            <div class="flex items-center gap-3 border-b-2 border-slate-900 pb-1.5 mb-3">
+              <span class="bg-sky-600 text-white text-xs font-black px-2 py-0.5 rounded">03</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 uppercase">MEMBERSHIP TERMS AND CONDITIONS</h3>
+            </div>
+
+            <div class="border border-slate-300 rounded-lg overflow-hidden divide-y divide-slate-200 text-xs">
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">01</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-white flex-1">
+                  By enrolling in the TekShawn Credit program, the member agrees that the program uses points as an incentive instead of cash payments.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">02</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-slate-50/70 flex-1">
+                  Members earn 10 points only when a referral results in an assignment that is completed and verified by TekShawn.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">03</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-white flex-1">
+                  The referral must be identified as coming from the member before or when the assignment is booked. Duplicate referrals, self-referrals, canceled assignments, unpaid assignments, fraudulent activity, or referrals that do not result in a completed assignment may not qualify for points.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">04</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-slate-50/70 flex-1">
+                  TekShawn may verify referrals and adjust a member's point balance if there are duplicate entries, errors, canceled assignments, refunds, fraudulent activity, or other circumstances that make a referral ineligible.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">05</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-white flex-1">
+                  TekShawn Credit is not cash and is not automatically exchangeable for cash. Points may be redeemed only according to TekShawn's current redemption policies.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">06</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-slate-50/70 flex-1">
+                  The minimum redemption amount is 10 points, which equals $5 in TekShawn Credit.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">07</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-white flex-1">
+                  TekShawn may update, modify, suspend, or end the membership program or change its terms with reasonable notice.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">08</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-slate-50/70 flex-1">
+                  Members are responsible for providing accurate contact information and keeping their information current.
+                </div>
+              </div>
+              <div class="flex">
+                <div class="w-10 shrink-0 bg-slate-900 text-cyan-300 font-black flex items-center justify-center py-2">09</div>
+                <div class="px-3 py-2 text-slate-700 leading-snug bg-white flex-1">
+                  The member confirms that they have read, understood, and agreed to the TekShawn Credit membership terms.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Page 2 Footer -->
+      <footer class="border-t border-slate-200 bg-slate-50 px-6 sm:px-8 py-3 flex flex-wrap items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+        <span>TEKSHAWN MEMBERSHIP FORM</span>
+        <span>WWW.TEKSHAWN.COM &nbsp;|&nbsp; TEKSHAWN.HELPDESK@GMAIL.COM</span>
+        <span class="text-slate-800">Page 2 of 3</span>
+      </footer>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 3 OF 3 -->
+    <!-- ================================================================ -->
+    <section class="pdf-page rounded-md">
+      <div>
+        <!-- Subtle Top Accent Strip -->
+        <div class="h-2 w-full bg-gradient-to-r from-slate-900 via-sky-600 to-cyan-400"></div>
+
+        <!-- Page 3 Content Body -->
+        <div class="px-6 sm:px-8 py-6 space-y-6">
+          <!-- 04 MEMBER AGREEMENT -->
+          <div>
+            <div class="flex items-center gap-3 border-b-2 border-slate-900 pb-1.5 mb-3">
+              <span class="bg-cyan-600 text-white text-xs font-black px-2 py-0.5 rounded">04</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 uppercase">MEMBER AGREEMENT</h3>
+            </div>
+
+            <div class="grid grid-cols-1 gap-2">
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 cursor-pointer transition">
+                <input type="checkbox" name="agreement" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" required />
+                <span class="text-xs sm:text-sm text-slate-800 leading-snug">I understand that TekShawn Credit is a point-based incentive program and is not a cash payment.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 cursor-pointer transition">
+                <input type="checkbox" name="agreement" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" required />
+                <span class="text-xs sm:text-sm text-slate-800 leading-snug">I understand that I earn 10 points only when my referred assignment is completed and verified by TekShawn.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 cursor-pointer transition">
+                <input type="checkbox" name="agreement" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" required />
+                <span class="text-xs sm:text-sm text-slate-800 leading-snug">I understand that 2 points equal $1 in TekShawn Credit.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 cursor-pointer transition">
+                <input type="checkbox" name="agreement" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" required />
+                <span class="text-xs sm:text-sm text-slate-800 leading-snug">I understand that the minimum redemption is 10 points, equal to $5 in TekShawn Credit.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 cursor-pointer transition">
+                <input type="checkbox" name="agreement" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" required />
+                <span class="text-xs sm:text-sm text-slate-800 leading-snug">I have read, understood, and agree to the TekShawn Credit membership terms.</span>
+              </label>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 hover:border-sky-400 hover:bg-sky-50/40 cursor-pointer transition">
+                <input type="checkbox" name="agreement" class="mt-0.5 w-4 h-4 accent-sky-600 shrink-0" required />
+                <span class="text-xs sm:text-sm text-slate-800 leading-snug">I agree to receive membership updates and point-balance notifications from TekShawn.</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 05 MEMBER ACKNOWLEDGMENT & SIGNATURE (Client-Facing Only) -->
+          <div>
+            <div class="flex items-center gap-3 border-b-2 border-slate-900 pb-1.5 mb-3.5">
+              <span class="bg-sky-600 text-white text-xs font-black px-2 py-0.5 rounded">05</span>
+              <h3 class="text-sm sm:text-base font-extrabold tracking-wide text-slate-900 uppercase">MEMBER ACKNOWLEDGMENT &amp; SIGNATURE</h3>
+            </div>
+
+            <div class="border border-slate-300 rounded-lg p-5 bg-white space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[11px] font-extrabold tracking-wider text-slate-700 uppercase">
+                    MEMBER SIGNATURE <span class="text-red-500">*</span>
+                  </label>
+                  <button type="button" id="clearSignatureBtn" class="text-[11px] font-semibold text-slate-500 hover:text-red-600 no-print">
+                    Clear Signature
+                  </button>
+                </div>
+                <div class="relative rounded-md border border-dashed border-slate-400 bg-slate-50 h-28 overflow-hidden">
+                  <canvas id="signatureCanvas"></canvas>
+                  <span id="signatureHint" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+                    Sign here with mouse or touch
+                  </span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                  <label for="printedName" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                    PRINTED NAME <span class="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="printedName"
+                    name="printedName"
+                    required
+                    placeholder="Full printed name"
+                    class="w-full border-b-2 border-slate-300 bg-transparent px-1 py-1.5 text-sm text-slate-900 focus:border-sky-600 outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label for="signatureDate" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                    DATE <span class="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    id="signatureDate"
+                    name="signatureDate"
+                    required
+                    class="w-full border-b-2 border-slate-300 bg-transparent px-1 py-1.5 text-sm text-slate-900 focus:border-sky-600 outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Closing Banner -->
+          <div class="rounded-xl bg-gradient-to-br from-slate-900 via-sky-900 to-cyan-800 text-white px-6 py-5 text-center">
+            <h4 class="text-base sm:text-lg font-black tracking-wide uppercase">
+              THANK YOU FOR BEING A TEKSHAWN MEMBER
+            </h4>
+            <p class="text-xs sm:text-sm text-sky-100 mt-1.5 max-w-lg mx-auto leading-relaxed">
+              Refer friends and family who need TV or tech repair and earn TekShawn Credit for every completed, verified assignment.
+            </p>
+            <p class="text-xs font-bold tracking-[0.2em] text-cyan-300 uppercase mt-3">
+              WWW.TEKSHAWN.COM &bull; (310) 744-5546
+            </p>
+          </div>
+
+          <!-- Bottom Submit Button inside Page 3 (Hidden on Print) -->
+          <div class="flex justify-center pt-1 no-print">
+            <button
+              type="submit"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-9 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-700 hover:to-cyan-600 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition"
+            >
+              Submit Completed Form
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Page 3 Footer -->
+      <footer class="border-t border-slate-200 bg-slate-50 px-6 sm:px-8 py-3 flex items-center justify-between text-[10px] font-bold tracking-wider text-slate-500 uppercase">
+        <span>TEKSHAWN MEMBERSHIP FORM</span>
+        <span class="text-slate-800">Page 3 of 3</span>
+      </footer>
+    </section>
+  </form>
+
+  <!-- Client-Facing Confirmation Modal -->
+  <div id="confirmationModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full p-6 sm:p-8 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+        </svg>
+      </div>
+      <h3 class="text-2xl font-black text-slate-900">Thank You for Enrolling!</h3>
+      <p class="text-sm text-slate-600 mt-1.5">
+        Thank you, <strong id="confirmName"></strong>. Your selected rank is:
+      </p>
+      <div id="confirmRankBadge" class="inline-flex items-center gap-1.5 mt-3 px-4 py-1.5 rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white text-xs font-extrabold uppercase tracking-wider">
+        &#9733; PLATINUM MEMBER
+      </div>
+
+      <!-- Summary Box -->
+      <div class="mt-5 text-left">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Your Enrollment Summary</span>
+          <button type="button" id="copySummaryBtn" class="text-[11px] font-bold text-sky-700 hover:underline">
+            Copy Summary
+          </button>
+        </div>
+        <textarea
+          id="submissionSummaryText"
+          rows="6"
+          readonly
+          class="w-full text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-700 focus:outline-none"
+        ></textarea>
+      </div>
+
+      <div class="mt-5 flex flex-col gap-2.5">
+        <a
+          id="mailtoSummaryBtn"
+          href="#"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition"
+        >
+          Send via Email
+        </a>
+        <button
+          type="button"
+          id="modalPrintBtn"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition"
+        >
+          Print / Save PDF
+        </button>
+        <button
+          type="button"
+          id="closeConfirmBtn"
+          class="w-full inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const TARGET_EMAIL = 'tekshawn.helpdesk@gmail.com';
+      const todayISO = new Date().toISOString().split('T')[0];
+
+      // Default enrollment & member signature date to today
+      document.getElementById('enrollmentDate').value = todayISO;
+      document.getElementById('signatureDate').value = todayISO;
+
+      // Rank selector tier note update
+      const rankSelect = document.getElementById('memberRankSelect');
+      const rankTierNote = document.getElementById('rankTierNote');
+      const tierNotes = {
+        Silver: 'Silver Tier • 10 pts = $5 Credit',
+        Gold: 'Gold Tier • 10 pts = $5 Credit',
+        Platinum: 'Platinum Tier • 10 pts = $5 Credit',
+        Diamond: 'Diamond Tier • 10 pts = $5 Credit',
+      };
+      function syncRankNote() {
+        rankTierNote.textContent = tierNotes[rankSelect.value] || '10 pts = $5 Credit';
+      }
+      rankSelect.addEventListener('change', syncRankNote);
+      syncRankNote();
+
+      // Signature Pad Logic (Mouse & Touch)
+      const canvas = document.getElementById('signatureCanvas');
+      const ctx = canvas.getContext('2d');
+      const signatureHint = document.getElementById('signatureHint');
+      let isDrawing = false;
+      let hasSignature = false;
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        canvas.width = rect.width * ratio;
+        canvas.height = rect.height * ratio;
+        ctx.scale(ratio, ratio);
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = '#0f172a';
+      }
+
+      window.addEventListener('load', resizeCanvas);
+      window.addEventListener('resize', () => {
+        if (!hasSignature) resizeCanvas();
+      });
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function startDraw(e) {
+        e.preventDefault();
+        isDrawing = true;
+        hasSignature = true;
+        signatureHint.classList.add('hidden');
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      }
+
+      function moveDraw(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      }
+
+      function endDraw() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        ctx.closePath();
+      }
+
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mousemove', moveDraw);
+      window.addEventListener('mouseup', endDraw);
+      canvas.addEventListener('touchstart', startDraw, { passive: false });
+      canvas.addEventListener('touchmove', moveDraw, { passive: false });
+      canvas.addEventListener('touchend', endDraw);
+
+      document.getElementById('clearSignatureBtn').addEventListener('click', () => {
+        const rect = canvas.getBoundingClientRect();
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        hasSignature = false;
+        signatureHint.classList.remove('hidden');
+      });
+
+      // Form Submission & Validation
+      const form = document.getElementById('membershipForm');
+      const errorBanner = document.getElementById('errorBanner');
+      const errorMessage = document.getElementById('errorMessage');
+      const confirmationModal = document.getElementById('confirmationModal');
+      const submissionSummaryText = document.getElementById('submissionSummaryText');
+      const confirmRankBadge = document.getElementById('confirmRankBadge');
+
+      function buildPlainSummary(entry) {
+        return (
+          `TEKSHAWN MEMBERSHIP FORM — REFERRAL CREDIT PROGRAM\n` +
+          `==================================================\n` +
+          `Full Name: ${entry.fullName}\n` +
+          `Membership Rank: ${entry.rank}\n` +
+          `Date of Enrollment: ${entry.enrollmentDate}\n` +
+          `Email Address: ${entry.email}\n` +
+          `Phone Number: ${entry.phone}\n` +
+          `Mailing Address: ${entry.mailingAddress}\n` +
+          `Preferred Contact Method: ${entry.contactMethod}\n` +
+          `Member Agreement: All 6 checkboxes confirmed\n` +
+          `Printed Name: ${entry.printedName}\n` +
+          `Signature Date: ${entry.signatureDate}\n` +
+          `Electronic Signature: Captured on form\n`
+        );
+      }
+
+      function handleSubmit(e) {
+        if (e) e.preventDefault();
+        errorBanner.classList.add('hidden');
+
+        const fullName = document.getElementById('fullName').value.trim();
+        const enrollmentDate = document.getElementById('enrollmentDate').value;
+        const email = document.getElementById('email').value.trim();
+        const phone = document.getElementById('phone').value.trim();
+        const mailingAddress = document.getElementById('mailingAddress').value.trim();
+        const selectedRank = rankSelect.value || 'Platinum';
+        const rankLabel = `${selectedRank} Member`;
+        const contactMethodEl = form.querySelector('input[name="contactMethod"]:checked');
+        const contactMethod = contactMethodEl ? contactMethodEl.value : '';
+        const agreements = Array.from(form.querySelectorAll('input[name="agreement"]'));
+        const allAgreed = agreements.every((cb) => cb.checked);
+        const printedName = document.getElementById('printedName').value.trim();
+        const signatureDate = document.getElementById('signatureDate').value;
+
+        const missing = [];
+        if (!fullName) missing.push('Full Name');
+        if (!enrollmentDate) missing.push('Date of Enrollment');
+        if (!email || !email.includes('@')) missing.push('Valid Email Address');
+        if (!phone) missing.push('Phone Number');
+        if (!mailingAddress) missing.push('Mailing Address');
+        if (!contactMethod) missing.push('Preferred Contact Method');
+        if (!allAgreed) missing.push('All 6 Member Agreement Checkboxes');
+        if (!hasSignature) missing.push('Member Signature');
+        if (!printedName) missing.push('Printed Name');
+        if (!signatureDate) missing.push('Signature Date');
+
+        if (missing.length > 0) {
+          errorMessage.textContent = 'Missing: ' + missing.join(', ') + '.';
+          errorBanner.classList.remove('hidden');
+          errorBanner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+
+        const entry = {
+          fullName,
+          email,
+          phone,
+          mailingAddress,
+          contactMethod,
+          rank: rankLabel,
+          enrollmentDate,
+          printedName,
+          signatureDate,
+        };
+
+        const plainSummary = buildPlainSummary(entry);
+        submissionSummaryText.value = plainSummary;
+
+        document.getElementById('confirmName').textContent = fullName;
+        confirmRankBadge.textContent = `★ ${rankLabel.toUpperCase()}`;
+
+        const subject = encodeURIComponent(`TekShawn Membership Enrollment — ${fullName} (${rankLabel})`);
+        const body = encodeURIComponent(plainSummary);
+        document.getElementById('mailtoSummaryBtn').href = `mailto:${TARGET_EMAIL}?subject=${subject}&body=${body}`;
+
+        confirmationModal.classList.remove('hidden');
+      }
+
+      form.addEventListener('submit', handleSubmit);
+      document.getElementById('topSubmitBtn').addEventListener('click', handleSubmit);
+
+      document.getElementById('copySummaryBtn').addEventListener('click', () => {
+        submissionSummaryText.select();
+        document.execCommand('copy');
+        document.getElementById('copySummaryBtn').textContent = 'Copied!';
+        setTimeout(() => {
+          document.getElementById('copySummaryBtn').textContent = 'Copy Summary';
+        }, 2000);
+      });
+
+      // Print buttons
+      document.getElementById('topPrintBtn').addEventListener('click', () => window.print());
+      document.getElementById('modalPrintBtn').addEventListener('click', () => {
+        confirmationModal.classList.add('hidden');
+        setTimeout(() => window.print(), 100);
+      });
+      document.getElementById('closeConfirmBtn').addEventListener('click', () => {
+        confirmationModal.classList.add('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
