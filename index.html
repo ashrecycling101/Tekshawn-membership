@@ -638,7 +638,8 @@
           <div class="flex justify-center pt-1 no-print">
             <button
               type="submit"
-              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-9 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-700 hover:to-cyan-600 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition"
+              id="bottomSubmitBtn"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-9 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:from-sky-700 hover:to-cyan-600 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Submit Completed Form
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -660,14 +661,17 @@
   <!-- Client-Facing Confirmation Modal -->
   <div id="confirmationModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-lg w-full p-6 sm:p-8 text-center">
-      <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+      <div id="modalIconWrap" class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
         <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
         </svg>
       </div>
-      <h3 class="text-2xl font-black text-slate-900">Thank You for Enrolling!</h3>
-      <p class="text-sm text-slate-600 mt-1.5">
-        Thank you, <strong id="confirmName"></strong>. Your selected rank is:
+      <h3 id="modalTitle" class="text-2xl font-black text-slate-900">Thank You!</h3>
+      <p id="modalSubtitle" class="text-sm text-slate-600 mt-1.5">
+        Your Membership Form has been submitted to TekShawn.
+      </p>
+      <p class="text-xs text-slate-500 mt-1">
+        Member: <strong id="confirmName"></strong>
       </p>
       <div id="confirmRankBadge" class="inline-flex items-center gap-1.5 mt-3 px-4 py-1.5 rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white text-xs font-extrabold uppercase tracking-wider">
         &#9733; PLATINUM MEMBER
@@ -693,9 +697,9 @@
         <a
           id="mailtoSummaryBtn"
           href="#"
-          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition"
+          class="hidden w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition"
         >
-          Send via Email
+          Send via Email App
         </a>
         <button
           type="button"
@@ -718,6 +722,8 @@
   <script>
     (function () {
       const TARGET_EMAIL = 'tekshawn.helpdesk@gmail.com';
+      const WEB3FORMS_ACCESS_KEY = 'cfd03963-2c0e-4eb7-9c02-eb143592df90';
+      const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
       const todayISO = new Date().toISOString().split('T')[0];
 
       // Default enrollment & member signature date to today
@@ -816,6 +822,28 @@
       const confirmationModal = document.getElementById('confirmationModal');
       const submissionSummaryText = document.getElementById('submissionSummaryText');
       const confirmRankBadge = document.getElementById('confirmRankBadge');
+      const topSubmitBtn = document.getElementById('topSubmitBtn');
+      const bottomSubmitBtn = document.getElementById('bottomSubmitBtn');
+      const mailtoSummaryBtn = document.getElementById('mailtoSummaryBtn');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalSubtitle = document.getElementById('modalSubtitle');
+      const modalIconWrap = document.getElementById('modalIconWrap');
+
+      const originalTopBtnHTML = topSubmitBtn.innerHTML;
+      const originalBottomBtnHTML = bottomSubmitBtn.innerHTML;
+
+      function setSubmittingState(isSubmitting) {
+        topSubmitBtn.disabled = isSubmitting;
+        bottomSubmitBtn.disabled = isSubmitting;
+        if (isSubmitting) {
+          const spinner = '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>';
+          topSubmitBtn.innerHTML = `${spinner} Sending...`;
+          bottomSubmitBtn.innerHTML = `${spinner} Submitting Form...`;
+        } else {
+          topSubmitBtn.innerHTML = originalTopBtnHTML;
+          bottomSubmitBtn.innerHTML = originalBottomBtnHTML;
+        }
+      }
 
       function buildPlainSummary(entry) {
         return (
@@ -835,7 +863,7 @@
         );
       }
 
-      function handleSubmit(e) {
+      async function handleSubmit(e) {
         if (e) e.preventDefault();
         errorBanner.classList.add('hidden');
 
@@ -872,6 +900,7 @@
           return;
         }
 
+        const signatureDataUrl = canvas.toDataURL('image/png');
         const entry = {
           fullName,
           email,
@@ -886,39 +915,67 @@
 
         const plainSummary = buildPlainSummary(entry);
         submissionSummaryText.value = plainSummary;
-
         document.getElementById('confirmName').textContent = fullName;
         confirmRankBadge.textContent = `★ ${rankLabel.toUpperCase()}`;
 
-        const subject = encodeURIComponent(`TekShawn Membership Enrollment — ${fullName} (${rankLabel})`);
-        const body = encodeURIComponent(plainSummary);
-        document.getElementById('mailtoSummaryBtn').href = `mailto:${TARGET_EMAIL}?subject=${subject}&body=${body}`;
+        const mailtoSubject = encodeURIComponent(`New TekShawn Membership Enrollment — ${fullName} (${rankLabel})`);
+        const mailtoBody = encodeURIComponent(plainSummary);
+        mailtoSummaryBtn.href = `mailto:${TARGET_EMAIL}?subject=${mailtoSubject}&body=${mailtoBody}`;
 
-        confirmationModal.classList.remove('hidden');
+        // Submit directly to Web3Forms API
+        setSubmittingState(true);
+        try {
+          const payload = {
+            access_key: WEB3FORMS_ACCESS_KEY,
+            subject: 'New TekShawn Membership Enrollment',
+            from_name: 'TekShawn Membership Form',
+            replyto: email,
+            full_name: fullName,
+            membership_rank: rankLabel,
+            date_of_enrollment: enrollmentDate,
+            email: email,
+            phone: phone,
+            mailing_address: mailingAddress,
+            preferred_contact_method: contactMethod,
+            member_agreement: 'All 6 required checkboxes agreed',
+            printed_name: printedName,
+            signature_date: signatureDate,
+            electronic_signature_status: 'Captured on HTML5 signature pad',
+            electronic_signature_png: signatureDataUrl,
+            summary: plainSummary,
+          };
+
+          const response = await fetch(WEB3FORMS_ENDPOINT, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify(payload),
+          });
+
+          const result = await response.json();
+          if (response.ok && result.success) {
+            modalIconWrap.className = 'w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4';
+            modalIconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>';
+            modalTitle.textContent = 'Thank You!';
+            modalSubtitle.textContent = 'Your Membership Form has been submitted to TekShawn.';
+            mailtoSummaryBtn.classList.add('hidden');
+            confirmationModal.classList.remove('hidden');
+          } else {
+            throw new Error(result.message || 'Submission could not be completed.');
+          }
+        } catch (err) {
+          modalIconWrap.className = 'w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4';
+          modalIconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>';
+          modalTitle.textContent = 'Direct Send Unavailable';
+          modalSubtitle.textContent = 'We could not send your form automatically due to a network error. Please click "Send via Email App" below to complete your submission.';
+          mailtoSummaryBtn.classList.remove('hidden');
+          confirmationModal.classList.remove('hidden');
+        } finally {
+          setSubmittingState(false);
+        }
       }
 
       form.addEventListener('submit', handleSubmit);
-      document.getElementById('topSubmitBtn').addEventListener('click', handleSubmit);
-
-      document.getElementById('copySummaryBtn').addEventListener('click', () => {
-        submissionSummaryText.select();
-        document.execCommand('copy');
-        document.getElementById('copySummaryBtn').textContent = 'Copied!';
-        setTimeout(() => {
-          document.getElementById('copySummaryBtn').textContent = 'Copy Summary';
-        }, 2000);
-      });
-
-      // Print buttons
-      document.getElementById('topPrintBtn').addEventListener('click', () => window.print());
-      document.getElementById('modalPrintBtn').addEventListener('click', () => {
-        confirmationModal.classList.add('hidden');
-        setTimeout(() => window.print(), 100);
-      });
-      document.getElementById('closeConfirmBtn').addEventListener('click', () => {
-        confirmationModal.classList.add('hidden');
-      });
-    })();
-  </script>
-</body>
-</html>
+      topSubmitBtn.addEventListener('click', handleSubmit);
