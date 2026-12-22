@@ -328,6 +328,23 @@
                   </label>
                 </div>
               </div>
+
+              <!-- MEMBERSHIP NUMBER (IF ALREADY ASSIGNED) -->
+              <div class="sm:col-span-2">
+                <label for="membershipNumber" class="block text-[11px] font-extrabold tracking-wider text-slate-700 uppercase mb-1">
+                  MEMBERSHIP NUMBER (IF ALREADY ASSIGNED)
+                </label>
+                <input
+                  type="text"
+                  id="membershipNumber"
+                  name="membershipNumber"
+                  placeholder="e.g., 001-A (Leave blank if new member)"
+                  class="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm text-slate-900 focus:border-sky-600 focus:ring-1 focus:ring-sky-600 outline-none"
+                />
+                <p class="text-[11px] text-slate-500 mt-1">
+                  New members automatically receive a unique Reference Number upon submission (IDs 001-A through 006-A are reserved for existing members).
+                </p>
+              </div>
             </div>
           </div>
 
@@ -673,6 +690,20 @@
       <p class="text-xs text-slate-500 mt-1">
         Member: <strong id="confirmName"></strong>
       </p>
+
+      <!-- Reference / Member ID Display -->
+      <div class="mt-3 flex flex-wrap items-center justify-center gap-2 bg-sky-50 border border-sky-200 rounded-xl px-4 py-2.5">
+        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Reference / Member ID:</span>
+        <span id="confirmRefId" class="text-sm font-black font-mono text-sky-800">TS-2026-0000</span>
+        <button
+          type="button"
+          id="copyRefBtn"
+          class="ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-sky-300 text-[11px] font-bold text-sky-700 hover:bg-sky-100 transition"
+        >
+          Copy Reference #
+        </button>
+      </div>
+
       <div id="confirmRankBadge" class="inline-flex items-center gap-1.5 mt-3 px-4 py-1.5 rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white text-xs font-extrabold uppercase tracking-wider">
         &#9733; PLATINUM MEMBER
       </div>
@@ -849,6 +880,7 @@
         return (
           `TEKSHAWN MEMBERSHIP FORM — REFERRAL CREDIT PROGRAM\n` +
           `==================================================\n` +
+          `Reference / Member ID: ${entry.memberId}\n` +
           `Full Name: ${entry.fullName}\n` +
           `Membership Rank: ${entry.rank}\n` +
           `Date of Enrollment: ${entry.enrollmentDate}\n` +
@@ -863,6 +895,13 @@
         );
       }
 
+      // Generate a unique Reference Number that will never collide with reserved 001-A to 006-A IDs
+      function generateReferenceNumber() {
+        const year = new Date().getFullYear();
+        const randPart = Math.floor(1000 + Math.random() * 9000);
+        return `TS-${year}-${randPart}`;
+      }
+
       async function handleSubmit(e) {
         if (e) e.preventDefault();
         errorBanner.classList.add('hidden');
@@ -872,6 +911,8 @@
         const email = document.getElementById('email').value.trim();
         const phone = document.getElementById('phone').value.trim();
         const mailingAddress = document.getElementById('mailingAddress').value.trim();
+        const providedMemberId = document.getElementById('membershipNumber').value.trim();
+        const memberId = providedMemberId || generateReferenceNumber();
         const selectedRank = rankSelect.value || 'Platinum';
         const rankLabel = `${selectedRank} Member`;
         const contactMethodEl = form.querySelector('input[name="contactMethod"]:checked');
@@ -902,6 +943,7 @@
 
         const signatureDataUrl = canvas.toDataURL('image/png');
         const entry = {
+          memberId,
           fullName,
           email,
           phone,
@@ -916,9 +958,10 @@
         const plainSummary = buildPlainSummary(entry);
         submissionSummaryText.value = plainSummary;
         document.getElementById('confirmName').textContent = fullName;
+        document.getElementById('confirmRefId').textContent = memberId;
         confirmRankBadge.textContent = `★ ${rankLabel.toUpperCase()}`;
 
-        const mailtoSubject = encodeURIComponent(`New TekShawn Membership Enrollment — ${fullName} (${rankLabel})`);
+        const mailtoSubject = encodeURIComponent(`New TekShawn Membership Enrollment — ${memberId} (${fullName})`);
         const mailtoBody = encodeURIComponent(plainSummary);
         mailtoSummaryBtn.href = `mailto:${TARGET_EMAIL}?subject=${mailtoSubject}&body=${mailtoBody}`;
 
@@ -930,6 +973,7 @@
             subject: 'New TekShawn Membership Enrollment',
             from_name: 'TekShawn Membership Form',
             replyto: email,
+            membership_reference_id: memberId,
             full_name: fullName,
             membership_rank: rankLabel,
             date_of_enrollment: enrollmentDate,
@@ -979,3 +1023,39 @@
 
       form.addEventListener('submit', handleSubmit);
       topSubmitBtn.addEventListener('click', handleSubmit);
+
+      // Copy Reference # button inside confirmation modal
+      const copyRefBtn = document.getElementById('copyRefBtn');
+      copyRefBtn.addEventListener('click', () => {
+        const refText = document.getElementById('confirmRefId').textContent;
+        const tempInput = document.createElement('input');
+        tempInput.value = refText;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        copyRefBtn.textContent = 'Copied!';
+        setTimeout(() => {
+          copyRefBtn.textContent = 'Copy Reference #';
+        }, 1800);
+      });
+
+      // Print, Copy Summary, and Close Modal handlers
+      document.getElementById('topPrintBtn').addEventListener('click', () => window.print());
+      document.getElementById('modalPrintBtn').addEventListener('click', () => window.print());
+      document.getElementById('closeConfirmBtn').addEventListener('click', () => {
+        confirmationModal.classList.add('hidden');
+      });
+      document.getElementById('copySummaryBtn').addEventListener('click', () => {
+        submissionSummaryText.select();
+        document.execCommand('copy');
+        const btn = document.getElementById('copySummaryBtn');
+        btn.textContent = 'Copied!';
+        setTimeout(() => {
+          btn.textContent = 'Copy Summary';
+        }, 1800);
+      });
+    })();
+  </script>
+</body>
+</html>
