@@ -711,14 +711,14 @@
       <!-- Summary Box -->
       <div class="mt-5 text-left">
         <div class="flex items-center justify-between mb-1">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Complete Filled Form Summary</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Filled Form Details</span>
           <button type="button" id="copySummaryBtn" class="text-[11px] font-bold text-sky-700 hover:underline">
-            Copy Full Filled Form Summary
+            Copy Details
           </button>
         </div>
         <textarea
           id="submissionSummaryText"
-          rows="9"
+          rows="7"
           readonly
           class="w-full text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-700 focus:outline-none"
         ></textarea>
@@ -727,11 +727,11 @@
       <!-- Captured Signature Preview in Confirmation Modal -->
       <div id="confirmSignatureBox" class="hidden mt-4 text-left bg-slate-50 border border-slate-200 rounded-xl p-3">
         <span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
-          Captured Member Signature Snapshot
+          Member Signature
         </span>
         <img
           id="confirmSignatureImg"
-          alt="Captured Member Signature"
+          alt="Member Signature"
           class="max-h-20 w-auto mx-auto bg-white border border-slate-200 rounded-md p-1"
         />
       </div>
@@ -742,14 +742,14 @@
           href="#"
           class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition"
         >
-          Send Filled Form via Email App
+          Send via Email App
         </a>
         <button
           type="button"
           id="modalPrintBtn"
           class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition"
         >
-          Download Filled PDF / Print Form
+          Print / Save as PDF
         </button>
         <button
           type="button"
@@ -952,11 +952,9 @@
           .join('\n');
 
         return (
-          `TEKSHAWN MEMBERSHIP FORM — COMPLETE FILLED SUBMISSION\n` +
-          `========================================================\n` +
-          `Recipient Inbox: ${TARGET_EMAIL}\n` +
+          `TEKSHAWN MEMBERSHIP FORM — FILLED SUBMISSION\n` +
+          `============================================\n` +
           `Reference / Member ID: ${entry.memberId}\n` +
-          `Assigned ID Source: ${entry.idSource}\n` +
           `Membership Rank: ${entry.rank}\n` +
           `Full Name: ${entry.fullName}\n` +
           `Date of Enrollment: ${entry.enrollmentDate}\n` +
@@ -964,14 +962,13 @@
           `Phone Number: ${entry.phone}\n` +
           `Mailing Address: ${entry.mailingAddress}\n` +
           `Preferred Contact Method: ${entry.contactMethod}\n` +
-          `--------------------------------------------------------\n` +
-          `MEMBER AGREEMENT CHECKBOXES:\n` +
+          `--------------------------------------------\n` +
+          `Member Agreement:\n` +
           `${agreementLines}\n` +
-          `--------------------------------------------------------\n` +
-          `Member Printed Name: ${entry.printedName}\n` +
-          `Member Signature Date: ${entry.signatureDate}\n` +
-          `Electronic Signature: ${entry.signatureDataUrl ? 'Captured & Attached (PNG Data URL)' : 'Not Captured'}\n` +
-          `Program Terms: 10 pts/completed verified referral | 2 pts = $1 | 10 pts = $5 ($0.50/pt) | 10-pt min redemption\n`
+          `--------------------------------------------\n` +
+          `Printed Name: ${entry.printedName}\n` +
+          `Signature Date: ${entry.signatureDate}\n` +
+          `Drawn Signature Image (PNG): ${entry.signatureDataUrl || 'None'}\n`
         );
       }
 
@@ -1048,40 +1045,42 @@
           agreementStatuses,
           printedName,
           signatureDate,
-          signatureDataUrl,
-        };
-
-        const plainSummary = buildPlainSummary(entry);
-        submissionSummaryText.value = plainSummary;
-        document.getElementById('confirmName').textContent = fullName;
-        document.getElementById('confirmRefId').textContent = memberId;
-        confirmRankBadge.textContent = `★ ${rankLabel.toUpperCase()}`;
-
-        if (signatureDataUrl) {
-          confirmSignatureImg.src = signatureDataUrl;
-          confirmSignatureBox.classList.remove('hidden');
-        } else {
-          confirmSignatureBox.classList.add('hidden');
-        }
-
-        const mailtoSubject = encodeURIComponent(`Filled TekShawn Membership Form — ${memberId} (${fullName})`);
-        const mailtoBody = encodeURIComponent(
-          `${plainSummary}\nSIGNATURE PNG DATA URL:\n${signatureDataUrl}\n`
-        );
+        const mailtoSubject = encodeURIComponent(`TekShawn Membership Form — ${memberId} (${fullName})`);
+        const mailtoBody = encodeURIComponent(plainSummary);
         mailtoSummaryBtn.href = `mailto:${TARGET_EMAIL}?subject=${mailtoSubject}&body=${mailtoBody}`;
 
         // Submit directly to Web3Forms API
         setSubmittingState(true);
         try {
+          const signatureHtmlBlock = signatureDataUrl
+            ? `<p><strong>Member Drawn Signature:</strong></p><p><img src="${signatureDataUrl}" alt="Member Signature" style="max-width:320px;height:auto;border:1px solid #cbd5e1;padding:6px;background:#ffffff;" /></p>`
+            : `<p><strong>Member Drawn Signature:</strong> Not provided</p>`;
+
+          const filledFormHtml =
+            `<h2>TekShawn Membership Form — Filled Submission</h2>` +
+            `<p><strong>Reference / Member ID:</strong> ${memberId}<br/>` +
+            `<strong>Membership Rank:</strong> ${rankLabel}<br/>` +
+            `<strong>Full Name:</strong> ${fullName}<br/>` +
+            `<strong>Date of Enrollment:</strong> ${enrollmentDate}<br/>` +
+            `<strong>Email Address:</strong> ${email}<br/>` +
+            `<strong>Phone Number:</strong> ${phone}<br/>` +
+            `<strong>Mailing Address:</strong> ${mailingAddress}<br/>` +
+            `<strong>Preferred Contact Method:</strong> ${contactMethod}</p>` +
+            `<h3>Member Agreement</h3><ul>` +
+            agreementStatuses.map((a) => `<li>${a.checked ? '&#9745;' : '&#9744;'} ${a.label}</li>`).join('') +
+            `</ul>` +
+            `<p><strong>Printed Name:</strong> ${printedName}<br/>` +
+            `<strong>Signature Date:</strong> ${signatureDate}</p>` +
+            signatureHtmlBlock +
+            `<hr/><pre style="font-size:11px;white-space:pre-wrap;">${plainSummary}</pre>`;
+
           const payload = {
             access_key: WEB3FORMS_ACCESS_KEY,
-            subject: `Filled TekShawn Membership Form — ${memberId} (${fullName})`,
+            subject: `TekShawn Membership Form — ${memberId} (${fullName})`,
             from_name: 'TekShawn Membership Form',
             to_email: TARGET_EMAIL,
             replyto: email,
-            membership_number_provided: providedMemberId || 'None (Auto-Generated)',
             membership_reference_id: memberId,
-            id_assignment_type: idSource,
             full_name: fullName,
             membership_rank: rankLabel,
             date_of_enrollment: enrollmentDate,
@@ -1089,13 +1088,11 @@
             phone: phone,
             mailing_address: mailingAddress,
             preferred_contact_method: contactMethod,
-            member_agreement_summary: agreementStatuses.map((a) => `${a.checked ? 'YES' : 'NO'}: ${a.label}`).join(' | '),
             member_printed_name: printedName,
             member_signature_date: signatureDate,
-            signature_image_url: signatureDataUrl,
-            signature_data_url: signatureDataUrl,
-            electronic_signature_png: signatureDataUrl,
-            filled_form_summary: plainSummary,
+            member_signature_image: signatureDataUrl,
+            filled_form_html: filledFormHtml,
+            filled_form_details: plainSummary,
           };
 
           const response = await fetch(WEB3FORMS_ENDPOINT, {
@@ -1159,7 +1156,7 @@
         const btn = document.getElementById('copySummaryBtn');
         btn.textContent = 'Copied!';
         setTimeout(() => {
-          btn.textContent = 'Copy Full Filled Form Summary';
+          btn.textContent = 'Copy Details';
         }, 1800);
       });
     })();
