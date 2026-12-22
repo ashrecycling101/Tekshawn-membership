@@ -771,6 +771,8 @@
       const TARGET_EMAIL = 'tekshawn.helpdesk@gmail.com';
       const WEB3FORMS_ACCESS_KEY = 'cfd03963-2c0e-4eb7-9c02-eb143592df90';
       const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+      const IMGBB_API_KEY = 'e866be2f984c1e3d66740513b558c8b0';
+      const IMGBB_ENDPOINT = 'https://api.imgbb.com/1/upload';
       const RESERVED_IDS = new Set(['001-A', '002-A', '003-A', '004-A', '005-A', '006-A']);
 
       const todayISO = new Date().toISOString().split('T')[0];
@@ -1034,8 +1036,8 @@
         bottomSubmitBtn.disabled = isSubmitting;
         if (isSubmitting) {
           const spinner = '<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>';
-          topSubmitBtn.innerHTML = `${spinner} Sending...`;
-          bottomSubmitBtn.innerHTML = `${spinner} Submitting Form...`;
+          topSubmitBtn.innerHTML = `${spinner} Uploading signature &amp; sending...`;
+          bottomSubmitBtn.innerHTML = `${spinner} Uploading signature &amp; sending...`;
         } else {
           topSubmitBtn.innerHTML = originalTopHTML;
           bottomSubmitBtn.innerHTML = originalBottomHTML;
@@ -1059,6 +1061,31 @@
           candidate = `TS-${year}-${rand}`;
         } while (RESERVED_IDS.has(candidate.toUpperCase()));
         return candidate;
+      }
+
+      async function uploadSignatureToImgBB(dataUrl, refId) {
+        if (!dataUrl) {
+          return 'No signature image captured';
+        }
+        try {
+          const base64String = dataUrl.replace(/^data:image\/png;base64,/, '');
+          const formData = new FormData();
+          formData.append('key', IMGBB_API_KEY);
+          formData.append('image', base64String);
+          formData.append('name', `TekShawn_Signature_${refId}`);
+
+          const response = await fetch(IMGBB_ENDPOINT, {
+            method: 'POST',
+            body: formData,
+          });
+          const result = await response.json();
+          if (response.ok && result && result.success && result.data) {
+            return result.data.url || result.data.display_url || 'Signature image upload failed — please ask client for PDF copy';
+          }
+          return 'Signature image upload failed — please ask client for PDF copy';
+        } catch (err) {
+          return 'Signature image upload failed — please ask client for PDF copy';
+        }
       }
 
       async function handleSubmit(e) {
@@ -1138,24 +1165,28 @@
 
         setSubmitting(true);
         try {
+          // Upload white-backed PNG signature to ImgBB first for a clickable email link
+          const signatureLink = await uploadSignatureToImgBB(signatureDataUrl, memberId);
+          const fullSummaryWithSig = `${plainSummary}Member Signature (View Image): ${signatureLink}\n`;
+
           const payload = {
             access_key: WEB3FORMS_ACCESS_KEY,
             subject: 'New TekShawn Membership Enrollment',
             from_name: 'TekShawn Membership Form',
             replyto: email,
-            membership_reference_id: memberId,
-            membership_rank: rankLabel,
-            full_name: fullName,
-            date_of_enrollment: enrollmentDate,
-            email: email,
-            phone: phone,
-            mailing_address: mailingAddress,
-            preferred_contact_method: contactMethod,
-            member_printed_name: printedName,
-            member_signature_date: signatureDate,
-            all_agreements_accepted: 'Yes (6 of 6)',
-            member_signature_image: signatureDataUrl,
-            filled_form_details: plainSummary,
+            'Reference / Member ID': memberId,
+            'Membership Rank': rankLabel,
+            'Full Name': fullName,
+            'Date of Enrollment': enrollmentDate,
+            'Email Address': email,
+            'Phone Number': phone,
+            'Mailing Address': mailingAddress,
+            'Preferred Contact Method': contactMethod,
+            'Agreements Checked': 'Yes (All 6 of 6 Accepted)',
+            'Printed Name': printedName,
+            'Signature Date': signatureDate,
+            'Member Signature (View Image)': signatureLink,
+            'Filled Form Summary': fullSummaryWithSig,
           };
 
           const response = await fetch(WEB3FORMS_ENDPOINT, {
