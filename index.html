@@ -711,33 +711,45 @@
       <!-- Summary Box -->
       <div class="mt-5 text-left">
         <div class="flex items-center justify-between mb-1">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Your Enrollment Summary</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Complete Filled Form Summary</span>
           <button type="button" id="copySummaryBtn" class="text-[11px] font-bold text-sky-700 hover:underline">
-            Copy Summary
+            Copy Full Filled Form Summary
           </button>
         </div>
         <textarea
           id="submissionSummaryText"
-          rows="6"
+          rows="9"
           readonly
           class="w-full text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-700 focus:outline-none"
         ></textarea>
+      </div>
+
+      <!-- Captured Signature Preview in Confirmation Modal -->
+      <div id="confirmSignatureBox" class="hidden mt-4 text-left bg-slate-50 border border-slate-200 rounded-xl p-3">
+        <span class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+          Captured Member Signature Snapshot
+        </span>
+        <img
+          id="confirmSignatureImg"
+          alt="Captured Member Signature"
+          class="max-h-20 w-auto mx-auto bg-white border border-slate-200 rounded-md p-1"
+        />
       </div>
 
       <div class="mt-5 flex flex-col gap-2.5">
         <a
           id="mailtoSummaryBtn"
           href="#"
-          class="hidden w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition"
+          class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold transition"
         >
-          Send via Email App
+          Send Filled Form via Email App
         </a>
         <button
           type="button"
           id="modalPrintBtn"
           class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition"
         >
-          Print / Save PDF
+          Download Filled PDF / Print Form
         </button>
         <button
           type="button"
@@ -755,6 +767,7 @@
       const TARGET_EMAIL = 'tekshawn.helpdesk@gmail.com';
       const WEB3FORMS_ACCESS_KEY = 'cfd03963-2c0e-4eb7-9c02-eb143592df90';
       const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+      const RESERVED_IDS = new Set(['001-A', '002-A', '003-A', '004-A', '005-A', '006-A']);
       const todayISO = new Date().toISOString().split('T')[0];
 
       // Default enrollment & member signature date to today
@@ -776,42 +789,84 @@
       rankSelect.addEventListener('change', syncRankNote);
       syncRankNote();
 
-      // Signature Pad Logic (Mouse & Touch)
+      // Signature Pad Logic (Mouse & Touch) with reliable stroke tracking & white-backed PNG export
       const canvas = document.getElementById('signatureCanvas');
       const ctx = canvas.getContext('2d');
       const signatureHint = document.getElementById('signatureHint');
       let isDrawing = false;
       let hasSignature = false;
+      let strokeCount = 0;
 
-      function resizeCanvas() {
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width === 0 || rect.height === 0) return;
-        const ratio = Math.max(window.devicePixelRatio || 1, 1);
-        canvas.width = rect.width * ratio;
-        canvas.height = rect.height * ratio;
-        ctx.scale(ratio, ratio);
-        ctx.lineWidth = 2.2;
+      function configureContext() {
+        ctx.lineWidth = 2.4;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#0f172a';
       }
 
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
+        const prevDataUrl = hasSignature && canvas.width > 0 && canvas.height > 0
+          ? canvas.toDataURL('image/png')
+          : null;
+
+        canvas.width = Math.round(rect.width * ratio);
+        canvas.height = Math.round(rect.height * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        configureContext();
+
+        if (prevDataUrl) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.drawImage(img, 0, 0, rect.width, rect.height);
+          };
+          img.src = prevDataUrl;
+        }
+      }
+
+      function exportSignatureDataUrl() {
+        if (!hasSignature || strokeCount === 0 || canvas.width === 0 || canvas.height === 0) {
+          return '';
+        }
+        try {
+          const rect = canvas.getBoundingClientRect();
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = canvas.width;
+          outCanvas.height = canvas.height;
+          const outCtx = outCanvas.getContext('2d');
+          outCtx.fillStyle = '#ffffff';
+          outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+          outCtx.drawImage(canvas, 0, 0, outCanvas.width, outCanvas.height);
+          if (rect.width === 0) {
+            return canvas.toDataURL('image/png');
+          }
+          return outCanvas.toDataURL('image/png');
+        } catch (err) {
+          return canvas.toDataURL('image/png');
+        }
+      }
+
       window.addEventListener('load', resizeCanvas);
-      window.addEventListener('resize', () => {
-        if (!hasSignature) resizeCanvas();
-      });
+      window.addEventListener('resize', resizeCanvas);
 
       function getPos(e) {
         const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const clientX = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
         return { x: clientX - rect.left, y: clientY - rect.top };
       }
 
       function startDraw(e) {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
+        if (canvas.width === 0 || canvas.height === 0) {
+          resizeCanvas();
+        }
+        configureContext();
         isDrawing = true;
         hasSignature = true;
+        strokeCount += 1;
         signatureHint.classList.add('hidden');
         const p = getPos(e);
         ctx.beginPath();
@@ -820,7 +875,7 @@
 
       function moveDraw(e) {
         if (!isDrawing) return;
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         const p = getPos(e);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
@@ -840,9 +895,13 @@
       canvas.addEventListener('touchend', endDraw);
 
       document.getElementById('clearSignatureBtn').addEventListener('click', () => {
-        const rect = canvas.getBoundingClientRect();
-        ctx.clearRect(0, 0, rect.width, rect.height);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+        configureContext();
         hasSignature = false;
+        strokeCount = 0;
         signatureHint.classList.remove('hidden');
       });
 
@@ -859,6 +918,8 @@
       const modalTitle = document.getElementById('modalTitle');
       const modalSubtitle = document.getElementById('modalSubtitle');
       const modalIconWrap = document.getElementById('modalIconWrap');
+      const confirmSignatureBox = document.getElementById('confirmSignatureBox');
+      const confirmSignatureImg = document.getElementById('confirmSignatureImg');
 
       const originalTopBtnHTML = topSubmitBtn.innerHTML;
       const originalBottomBtnHTML = bottomSubmitBtn.innerHTML;
@@ -876,30 +937,53 @@
         }
       }
 
+      const AGREEMENT_LABELS = [
+        '1. TekShawn Credit is a point-based incentive program and is not a cash payment.',
+        '2. Earn 10 points only when a referred assignment is completed and verified by TekShawn.',
+        '3. 2 points equal $1 in TekShawn Credit.',
+        '4. Minimum redemption is 10 points, equal to $5 in TekShawn Credit.',
+        '5. Read, understood, and agreed to the TekShawn Credit membership terms.',
+        '6. Agreed to receive membership updates and point-balance notifications from TekShawn.',
+      ];
+
       function buildPlainSummary(entry) {
+        const agreementLines = entry.agreementStatuses
+          .map((item) => `   [${item.checked ? 'X' : ' '}] ${item.label}`)
+          .join('\n');
+
         return (
-          `TEKSHAWN MEMBERSHIP FORM — REFERRAL CREDIT PROGRAM\n` +
-          `==================================================\n` +
+          `TEKSHAWN MEMBERSHIP FORM — COMPLETE FILLED SUBMISSION\n` +
+          `========================================================\n` +
+          `Recipient Inbox: ${TARGET_EMAIL}\n` +
           `Reference / Member ID: ${entry.memberId}\n` +
-          `Full Name: ${entry.fullName}\n` +
+          `Assigned ID Source: ${entry.idSource}\n` +
           `Membership Rank: ${entry.rank}\n` +
+          `Full Name: ${entry.fullName}\n` +
           `Date of Enrollment: ${entry.enrollmentDate}\n` +
           `Email Address: ${entry.email}\n` +
           `Phone Number: ${entry.phone}\n` +
           `Mailing Address: ${entry.mailingAddress}\n` +
           `Preferred Contact Method: ${entry.contactMethod}\n` +
-          `Member Agreement: All 6 checkboxes confirmed\n` +
-          `Printed Name: ${entry.printedName}\n` +
-          `Signature Date: ${entry.signatureDate}\n` +
-          `Electronic Signature: Captured on form\n`
+          `--------------------------------------------------------\n` +
+          `MEMBER AGREEMENT CHECKBOXES:\n` +
+          `${agreementLines}\n` +
+          `--------------------------------------------------------\n` +
+          `Member Printed Name: ${entry.printedName}\n` +
+          `Member Signature Date: ${entry.signatureDate}\n` +
+          `Electronic Signature: ${entry.signatureDataUrl ? 'Captured & Attached (PNG Data URL)' : 'Not Captured'}\n` +
+          `Program Terms: 10 pts/completed verified referral | 2 pts = $1 | 10 pts = $5 ($0.50/pt) | 10-pt min redemption\n`
         );
       }
 
-      // Generate a unique Reference Number that will never collide with reserved 001-A to 006-A IDs
+      // Generate a unique Reference Number that never collides with reserved 001-A to 006-A IDs
       function generateReferenceNumber() {
         const year = new Date().getFullYear();
-        const randPart = Math.floor(1000 + Math.random() * 9000);
-        return `TS-${year}-${randPart}`;
+        let candidate = '';
+        do {
+          const randPart = Math.floor(1000 + Math.random() * 9000);
+          candidate = `TS-${year}-${randPart}`;
+        } while (RESERVED_IDS.has(candidate.toUpperCase()));
+        return candidate;
       }
 
       async function handleSubmit(e) {
@@ -912,13 +996,22 @@
         const phone = document.getElementById('phone').value.trim();
         const mailingAddress = document.getElementById('mailingAddress').value.trim();
         const providedMemberId = document.getElementById('membershipNumber').value.trim();
+        const normalizedProvided = providedMemberId.toUpperCase();
+        const isReservedProvided = RESERVED_IDS.has(normalizedProvided);
         const memberId = providedMemberId || generateReferenceNumber();
+        const idSource = providedMemberId
+          ? (isReservedProvided ? 'Existing Assigned ID (001-A to 006-A)' : 'Existing Assigned ID')
+          : 'Auto-Generated Reference ID (Excludes 001-A to 006-A)';
         const selectedRank = rankSelect.value || 'Platinum';
         const rankLabel = `${selectedRank} Member`;
         const contactMethodEl = form.querySelector('input[name="contactMethod"]:checked');
         const contactMethod = contactMethodEl ? contactMethodEl.value : '';
         const agreements = Array.from(form.querySelectorAll('input[name="agreement"]'));
-        const allAgreed = agreements.every((cb) => cb.checked);
+        const agreementStatuses = agreements.map((cb, idx) => ({
+          label: AGREEMENT_LABELS[idx] || `Agreement ${idx + 1}`,
+          checked: cb.checked,
+        }));
+        const allAgreed = agreementStatuses.every((item) => item.checked);
         const printedName = document.getElementById('printedName').value.trim();
         const signatureDate = document.getElementById('signatureDate').value;
 
@@ -930,7 +1023,7 @@
         if (!mailingAddress) missing.push('Mailing Address');
         if (!contactMethod) missing.push('Preferred Contact Method');
         if (!allAgreed) missing.push('All 6 Member Agreement Checkboxes');
-        if (!hasSignature) missing.push('Member Signature');
+        if (!hasSignature || strokeCount === 0) missing.push('Member Signature');
         if (!printedName) missing.push('Printed Name');
         if (!signatureDate) missing.push('Signature Date');
 
@@ -941,9 +1034,10 @@
           return;
         }
 
-        const signatureDataUrl = canvas.toDataURL('image/png');
+        const signatureDataUrl = exportSignatureDataUrl();
         const entry = {
           memberId,
+          idSource,
           fullName,
           email,
           phone,
@@ -951,8 +1045,10 @@
           contactMethod,
           rank: rankLabel,
           enrollmentDate,
+          agreementStatuses,
           printedName,
           signatureDate,
+          signatureDataUrl,
         };
 
         const plainSummary = buildPlainSummary(entry);
@@ -961,8 +1057,17 @@
         document.getElementById('confirmRefId').textContent = memberId;
         confirmRankBadge.textContent = `★ ${rankLabel.toUpperCase()}`;
 
-        const mailtoSubject = encodeURIComponent(`New TekShawn Membership Enrollment — ${memberId} (${fullName})`);
-        const mailtoBody = encodeURIComponent(plainSummary);
+        if (signatureDataUrl) {
+          confirmSignatureImg.src = signatureDataUrl;
+          confirmSignatureBox.classList.remove('hidden');
+        } else {
+          confirmSignatureBox.classList.add('hidden');
+        }
+
+        const mailtoSubject = encodeURIComponent(`Filled TekShawn Membership Form — ${memberId} (${fullName})`);
+        const mailtoBody = encodeURIComponent(
+          `${plainSummary}\nSIGNATURE PNG DATA URL:\n${signatureDataUrl}\n`
+        );
         mailtoSummaryBtn.href = `mailto:${TARGET_EMAIL}?subject=${mailtoSubject}&body=${mailtoBody}`;
 
         // Submit directly to Web3Forms API
@@ -970,10 +1075,13 @@
         try {
           const payload = {
             access_key: WEB3FORMS_ACCESS_KEY,
-            subject: 'New TekShawn Membership Enrollment',
+            subject: `Filled TekShawn Membership Form — ${memberId} (${fullName})`,
             from_name: 'TekShawn Membership Form',
+            to_email: TARGET_EMAIL,
             replyto: email,
+            membership_number_provided: providedMemberId || 'None (Auto-Generated)',
             membership_reference_id: memberId,
+            id_assignment_type: idSource,
             full_name: fullName,
             membership_rank: rankLabel,
             date_of_enrollment: enrollmentDate,
@@ -981,12 +1089,13 @@
             phone: phone,
             mailing_address: mailingAddress,
             preferred_contact_method: contactMethod,
-            member_agreement: 'All 6 required checkboxes agreed',
-            printed_name: printedName,
-            signature_date: signatureDate,
-            electronic_signature_status: 'Captured on HTML5 signature pad',
+            member_agreement_summary: agreementStatuses.map((a) => `${a.checked ? 'YES' : 'NO'}: ${a.label}`).join(' | '),
+            member_printed_name: printedName,
+            member_signature_date: signatureDate,
+            signature_image_url: signatureDataUrl,
+            signature_data_url: signatureDataUrl,
             electronic_signature_png: signatureDataUrl,
-            summary: plainSummary,
+            filled_form_summary: plainSummary,
           };
 
           const response = await fetch(WEB3FORMS_ENDPOINT, {
@@ -1003,8 +1112,7 @@
             modalIconWrap.className = 'w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4';
             modalIconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>';
             modalTitle.textContent = 'Thank You!';
-            modalSubtitle.textContent = 'Your Membership Form has been submitted to TekShawn.';
-            mailtoSummaryBtn.classList.add('hidden');
+            modalSubtitle.textContent = `Your filled Membership Form and signature have been sent to ${TARGET_EMAIL}.`;
             confirmationModal.classList.remove('hidden');
           } else {
             throw new Error(result.message || 'Submission could not be completed.');
@@ -1013,8 +1121,7 @@
           modalIconWrap.className = 'w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4';
           modalIconWrap.innerHTML = '<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" /></svg>';
           modalTitle.textContent = 'Direct Send Unavailable';
-          modalSubtitle.textContent = 'We could not send your form automatically due to a network error. Please click "Send via Email App" below to complete your submission.';
-          mailtoSummaryBtn.classList.remove('hidden');
+          modalSubtitle.textContent = `Automatic delivery encountered an issue. Use "Send Filled Form via Email App" to send your complete form to ${TARGET_EMAIL}, or download/print your filled PDF.`;
           confirmationModal.classList.remove('hidden');
         } finally {
           setSubmittingState(false);
@@ -1052,7 +1159,7 @@
         const btn = document.getElementById('copySummaryBtn');
         btn.textContent = 'Copied!';
         setTimeout(() => {
-          btn.textContent = 'Copy Summary';
+          btn.textContent = 'Copy Full Filled Form Summary';
         }, 1800);
       });
     })();
