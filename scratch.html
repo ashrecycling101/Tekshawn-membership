@@ -1,1 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scratch to Reveal — Ash Recycling by TekShawn</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg, #0b1f3a 0%, #172554 100%);
+      color: #ffffff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    .badge {
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #93c5fd;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-size: 24px;
+      margin-bottom: 8px;
+      color: #fef08a;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: #e2e8f0;
+      margin-bottom: 18px;
+      max-width: 460px;
+      line-height: 1.4;
+    }
+    .card-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.45);
+      border: 3px solid #facc15;
+      background: #991b1b;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .card-wrapper img {
+      display: block;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+      transition: opacity 0.6s ease;
+    }
+    canvas.revealed {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .actions {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 440px;
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: bold;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #facc15;
+      color: #0b1f3a;
+    }
+    .btn-secondary {
+      background: #991b1b;
+      color: #ffffff;
+    }
+    .hint {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <p class="badge">Ventura City Only</p>
+  <h1>Ash Recycling by TekShawn</h1>
+  <p class="subtitle">Use your finger or mouse to scratch the gold foil below and reveal your Christmas Special!</p>
 
+  <div class="card-wrapper" id="card">
+    <img src="Christmas.jpeg" alt="Ash Recycling by TekShawn Christmas Special" id="flyer" />
+    <canvas id="scratchCanvas"></canvas>
+  </div>
+
+  <div class="actions">
+    <a href="https://tekshawn-membership.vercel.app/" class="btn btn-primary">
+      Join the Membership Now
+    </a>
+    <a href="tel:8053962780" class="btn btn-secondary">
+      Call Now: 805-396-2780
+    </a>
+  </div>
+  <p class="hint" id="hintText">Keep scratching to reveal the full offer!</p>
+
+  <script>
+    const canvas = document.getElementById('scratchCanvas');
+    const ctx = canvas.getContext('2d');
+    const flyer = document.getElementById('flyer');
+    const hintText = document.getElementById('hintText');
+
+    let isDrawing = false;
+    let revealed = false;
+
+    function initCanvas() {
+      const rect = flyer.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+
+      // Draw metallic gold foil layer
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#d4af37');
+      grad.addColorStop(0.3, '#fef08a');
+      grad.addColorStop(0.55, '#ca8a04');
+      grad.addColorStop(0.8, '#fde047');
+      grad.addColorStop(1, '#a16207');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle sparkle text
+      ctx.fillStyle = '#0b1f3a';
+      ctx.font = 'bold 24px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SCRATCH HERE', canvas.width / 2, canvas.height / 2 - 10);
+      ctx.font = 'bold 16px Arial, sans-serif';
+      ctx.fillText('to Reveal Your Christmas Perk!', canvas.width / 2, canvas.height / 2 + 20);
+    }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top
+      };
+    }
+
+    function scratch(e) {
+      if (!isDrawing || revealed) return;
+      e.preventDefault();
+      const { x, y } = getPos(e);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      ctx.arc(x, y, 28, 0, Math.PI * 2);
+      ctx.fill();
+      checkProgress();
+    }
+
+    function checkProgress() {
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let cleared = 0;
+      const total = pixels.length / 4;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] < 128) cleared++;
+      }
+      if (cleared / total > 0.4) {
+        revealed = true;
+        canvas.classList.add('revealed');
+        hintText.textContent = '🎉 Merry Christmas! Tap "Join the Membership Now" above to claim your perks.';
+      }
+    }
+
+    canvas.addEventListener('mousedown', (e) => { isDrawing = true; scratch(e); });
+    canvas.addEventListener('mousemove', scratch);
+    window.addEventListener('mouseup', () => { isDrawing = false; });
+
+    canvas.addEventListener('touchstart', (e) => { isDrawing = true; scratch(e); }, { passive: false });
+    canvas.addEventListener('touchmove', scratch, { passive: false });
+    window.addEventListener('touchend', () => { isDrawing = false; });
+
+    if (flyer.complete) {
+      initCanvas();
+    } else {
+      flyer.addEventListener('load', initCanvas);
+    }
+  </script>
+</body>
+</html>
